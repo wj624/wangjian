@@ -1,6 +1,6 @@
 //@version=6
 // 🧱 显式开启 TradingView 平台允许的 500 个标签最大物理上限
-indicator(title="情绪观察", shorttitle="情绪观察V3", format=format.price, max_labels_count=500, calc_bars_count=1100)
+indicator(title="情绪观察", shorttitle="情绪观察（简化版）V3", format=format.price, max_labels_count=500, calc_bars_count=1100)
 
 // =========================================================================
 // 📌 V2 逻辑修订版 修订清单（相对原版，只改判定逻辑，不改绘图与标签样式）
