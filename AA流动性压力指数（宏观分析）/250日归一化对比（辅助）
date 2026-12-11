@@ -1,9 +1,15 @@
 //@version=5
 indicator("归一化位置差 · 自动250日/52周", shorttitle="NormPos Spread Auto", overlay=false)
 
-// ========== 两个可选品种 ==========
-symA = input.symbol("S5TH", "序列 A", group="标的")
-symB = input.symbol("SPX",  "序列 B", group="标的")
+// ========== 标的输入 ==========
+followChartA = input.bool(false, "自动跟随图表标的", group="序列 A")
+symAInput = input.symbol("S5TH", "序列 A（勾选上方后忽略）", group="序列 A")
+
+// 勾选后，序列A自动使用当前图表标的
+symA = followChartA ? syminfo.tickerid : symAInput
+
+// 序列B仍手动输入
+symB = input.symbol("SPX", "序列 B", group="序列 B")
 
 // ========== 设置面板：自动/手动口径 ==========
 autoFollow = input.bool(true, "自动跟随图表周期", group="计算口径")
@@ -60,17 +66,20 @@ hline(THR,  "+25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_
 hline(-THR, "-25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
 
 // ========== 右下角动态信息表 ==========
-var table info = table.new(position.bottom_right, 2, 4, border_width=1)
+var table info = table.new(position.bottom_right, 2, 5, border_width=1)
 
 if barstate.islast
-    table.cell(info, 0, 0, "口径")
-    table.cell(info, 1, 0, (autoFollow ? "自动" : "手动") + " / " + (isWeekly ? "52周" : "250日") + " / " + str.tostring(isWeekly ? winW : winD) + "根")
+    table.cell(info, 0, 0, "标的A")
+    table.cell(info, 1, 0, followChartA ? "当前图表 " + symA : symA)
 
-    table.cell(info, 0, 1, "A位置 " + symA, text_color=color.new(#FF8A1F, 0))
-    table.cell(info, 1, 1, na(pa) ? "—" : str.tostring(pa, "#.1"))
+    table.cell(info, 0, 1, "口径")
+    table.cell(info, 1, 1, (autoFollow ? "自动" : "手动") + " / " + (isWeekly ? "52周" : "250日") + " / " + str.tostring(isWeekly ? winW : winD) + "根")
 
-    table.cell(info, 0, 2, "B位置 " + symB, text_color=color.new(#9B6BFF, 0))
-    table.cell(info, 1, 2, na(pb) ? "—" : str.tostring(pb, "#.1"))
+    table.cell(info, 0, 2, "A位置 " + symA, text_color=color.new(#FF8A1F, 0))
+    table.cell(info, 1, 2, na(pa) ? "—" : str.tostring(pa, "#.1"))
 
-    table.cell(info, 0, 3, "Spread " + symA + " − " + symB, text_color=color.new(#2C6FBB, 0))
-    table.cell(info, 1, 3, na(sp) ? "—" : str.tostring(sp, "#.1"))
+    table.cell(info, 0, 3, "B位置 " + symB, text_color=color.new(#9B6BFF, 0))
+    table.cell(info, 1, 3, na(pb) ? "—" : str.tostring(pb, "#.1"))
+
+    table.cell(info, 0, 4, "Spread " + symA + " − " + symB, text_color=color.new(#2C6FBB, 0))
+    table.cell(info, 1, 4, na(sp) ? "—" : str.tostring(sp, "#.1"))
