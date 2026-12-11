@@ -1,0 +1,57 @@
+//@version=5
+indicator("归一化位置差 · 通用版", shorttitle="NormPos Spread", overlay=false)
+
+// ========== 两个可选参数 ==========
+symA = input.symbol("S5TH", "序列 A")
+symB = input.symbol("SPX",  "序列 B")
+
+// ========== 与 01 看板一致的固定口径 ==========
+W   = 250     // 归一化窗口：250 个交易日
+THR = 25.0    // 大背离提示线
+
+if barstate.isfirst and not timeframe.isdaily
+    runtime.error("请切换到日线图使用。")
+
+// 不复权未来、不填缺口，避免未来函数/错位
+a = request.security(symA, "D", close, gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+b = request.security(symB, "D", close, gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+
+// 250日滚动 min-max 归一化：把任意序列压到 0~100 的相对位置
+f_pos(src) =>
+    if na(src)
+        na
+    else
+        lo  = ta.lowest(src, W)
+        hi  = ta.highest(src, W)
+        rng = hi - lo
+        (src - lo) / (rng == 0 ? 1.0 : rng) * 100.0
+
+pa = f_pos(a)
+pb = f_pos(b)
+sp = na(pa) or na(pb) ? na : pa - pb
+
+// 固定图例名；动态名称见右下角表格
+plot(pa, "A位置", color=color.new(#FF8A1F, 0), linewidth=2)
+plot(pb, "B位置", color=color.new(#9B6BFF, 0), linewidth=2)
+plot(sp, "Spread A-B", color=color.new(#2C6FBB, 0), linewidth=2)
+
+// Spread 柱状图：正红负绿
+plot(sp, "Spread柱", style=plot.style_columns,
+     color=sp >= 0 ? color.new(#E8453C, 25) : color.new(#1FB37A, 25),
+     histbase=0)
+
+hline(THR,  "+25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
+hline(-THR, "-25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
+
+// 右下角动态名称表：A位置+名称 / B位置+名称 / Spread 名称-名称
+var table info = table.new(position.bottom_right, 2, 3, border_width=1)
+
+if barstate.islast
+    table.cell(info, 0, 0, "A位置 " + symA, text_color=color.new(#FF8A1F, 0))
+    table.cell(info, 1, 0, na(pa) ? "—" : str.tostring(pa, "#.1"))
+
+    table.cell(info, 0, 1, "B位置 " + symB, text_color=color.new(#9B6BFF, 0))
+    table.cell(info, 1, 1, na(pb) ? "—" : str.tostring(pb, "#.1"))
+
+    table.cell(info, 0, 2, "Spread " + symA + " − " + symB, text_color=color.new(#2C6FBB, 0))
+    table.cell(info, 1, 2, na(sp) ? "—" : str.tostring(sp, "#.1"))
