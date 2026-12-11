@@ -2,70 +2,73 @@
 indicator("归一化位置差 · 自动250日/52周", shorttitle="NormPos Spread Auto", overlay=false)
 
 // ========== 标的输入 ==========
-followChartA = input.bool(false, "自动跟随图表标的", group="序列 A")
-symAInput = input.symbol("S5TH", "序列 A（勾选上方后忽略）", group="序列 A")
 
-// 勾选后，序列A自动使用当前图表标的
+// 序列 A：可自动跟随当前图表标的
+followChartA = input.bool(false, "自动跟随图表标的", group="序列 A")
+symAInput = input.symbol("INDEX:S5TH", "序列 A（勾选上方后忽略）", group="序列 A")
 symA = followChartA ? syminfo.tickerid : symAInput
 
-// 序列B仍手动输入
-symB = input.symbol("SPX", "序列 B", group="序列 B")
+// 序列 B：预设 + 手动输入
+presetB = input.string("SP:SPX", "序列 B 预设", options=["手动输入", "INDEX:S5TH", "FRED:DFII10", "BFRED:BAMLH0A3HYC", "SP:SPX", "TVC:GOLD", "FX_IDC:USDCNY", "ICEEUR:BRN1!"], group="序列 B")
+manualB = input.symbol("SP:SPX", "序列 B 手动输入（选择手动输入时生效）", group="序列 B")
+symB = presetB == "手动输入" ? manualB : presetB
 
 // ========== 设置面板：自动/手动口径 ==========
-autoFollow = input.bool(true, "自动跟随图表周期", group="计算口径")
 
-// 自动关闭时，才使用这个手动口径
+autoFollow = input.bool(true, "自动跟随图表周期", group="计算口径")
 mode = input.string("250日", "手动计算口径", options=["250日", "52周"], group="计算口径")
 
 winD = input.int(250, "日线窗口", minval=20, group="计算口径")
-winW = input.int(52,  "周线窗口", minval=5,  group="计算口径")
-
+winW = input.int(52, "周线窗口", minval=5, group="计算口径")
 THR = input.float(25.0, "大背离提示线", minval=1.0, group="提示线")
 
 // 自动模式：
 // 日线图 -> 250日口径
 // 周线图 -> 52周口径
-// 月线/其他周期 -> 仍按 250日口径
+// 其他周期 -> 250日口径
 isWeekly = autoFollow ? timeframe.isweekly : (mode == "52周")
 
 // ========== 归一化函数 ==========
-// 对任意序列做滚动 min-max 归一化，压到 0~100
+
 f_pos(_src, _win) =>
     if na(_src)
         na
     else
-        lo  = ta.lowest(_src, _win)
-        hi  = ta.highest(_src, _win)
+        lo = ta.lowest(_src, _win)
+        hi = ta.highest(_src, _win)
         rng = hi - lo
         (_src - lo) / (rng == 0 ? 1.0 : rng) * 100.0
 
 // ========== 日线口径：250日 ==========
+
 paD = request.security(symA, "D", f_pos(close, winD), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
 pbD = request.security(symB, "D", f_pos(close, winD), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
 
 // ========== 周线口径：52周 ==========
+
 paW = request.security(symA, "W", f_pos(close, winW), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
 pbW = request.security(symB, "W", f_pos(close, winW), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
 
 // ========== 根据口径切换实际使用的序列 ==========
+
 pa = isWeekly ? paW : paD
 pb = isWeekly ? pbW : pbD
 sp = na(pa) or na(pb) ? na : pa - pb
 
 // ========== 画线 ==========
+
 plot(pa, "A位置", color=color.new(#FF8A1F, 0), linewidth=2)
 plot(pb, "B位置", color=color.new(#9B6BFF, 0), linewidth=2)
 plot(sp, "Spread A-B", color=color.new(#2C6FBB, 0), linewidth=2)
 
 // Spread 柱状图：正红负绿
-plot(sp, "Spread柱", style=plot.style_columns,
-     color=sp >= 0 ? color.new(#E8453C, 25) : color.new(#1FB37A, 25),
-     histbase=0)
+plot(sp, "Spread柱", style=plot.style_columns, color=sp >= 0 ? color.new(#E8453C, 25) : color.new(#1FB37A, 25), histbase=0)
 
-hline(THR,  "+25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
+hline(THR, "+25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
 hline(-THR, "-25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
 
 // ========== 右下角动态信息表 ==========
+
 var table info = table.new(position.bottom_right, 2, 5, border_width=1)
 
 if barstate.islast
