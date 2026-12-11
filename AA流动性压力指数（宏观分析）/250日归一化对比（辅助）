@@ -1,36 +1,52 @@
 //@version=5
-indicator("归一化位置差 · 通用版", shorttitle="NormPos Spread", overlay=false)
+indicator("归一化位置差 · 自动250日/52周", shorttitle="NormPos Spread Auto", overlay=false)
 
-// ========== 两个可选参数 ==========
-symA = input.symbol("S5TH", "序列 A")
-symB = input.symbol("SPX",  "序列 B")
+// ========== 两个可选品种 ==========
+symA = input.symbol("S5TH", "序列 A", group="标的")
+symB = input.symbol("SPX",  "序列 B", group="标的")
 
-// ========== 与 01 看板一致的固定口径 ==========
-W   = 250     // 归一化窗口：250 个交易日
-THR = 25.0    // 大背离提示线
+// ========== 设置面板：自动/手动口径 ==========
+autoFollow = input.bool(true, "自动跟随图表周期", group="计算口径")
 
-if barstate.isfirst and not timeframe.isdaily
-    runtime.error("请切换到日线图使用。")
+// 自动关闭时，才使用这个手动口径
+mode = input.string("250日", "手动计算口径", options=["250日", "52周"], group="计算口径")
 
-// 不复权未来、不填缺口，避免未来函数/错位
-a = request.security(symA, "D", close, gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
-b = request.security(symB, "D", close, gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+winD = input.int(250, "日线窗口", minval=20, group="计算口径")
+winW = input.int(52,  "周线窗口", minval=5,  group="计算口径")
 
-// 250日滚动 min-max 归一化：把任意序列压到 0~100 的相对位置
-f_pos(src) =>
-    if na(src)
+THR = input.float(25.0, "大背离提示线", minval=1.0, group="提示线")
+
+// 自动模式：
+// 日线图 -> 250日口径
+// 周线图 -> 52周口径
+// 月线/其他周期 -> 仍按 250日口径
+isWeekly = autoFollow ? timeframe.isweekly : (mode == "52周")
+
+// ========== 归一化函数 ==========
+// 对任意序列做滚动 min-max 归一化，压到 0~100
+f_pos(_src, _win) =>
+    if na(_src)
         na
     else
-        lo  = ta.lowest(src, W)
-        hi  = ta.highest(src, W)
+        lo  = ta.lowest(_src, _win)
+        hi  = ta.highest(_src, _win)
         rng = hi - lo
-        (src - lo) / (rng == 0 ? 1.0 : rng) * 100.0
+        (_src - lo) / (rng == 0 ? 1.0 : rng) * 100.0
 
-pa = f_pos(a)
-pb = f_pos(b)
+// ========== 日线口径：250日 ==========
+paD = request.security(symA, "D", f_pos(close, winD), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+pbD = request.security(symB, "D", f_pos(close, winD), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+
+// ========== 周线口径：52周 ==========
+paW = request.security(symA, "W", f_pos(close, winW), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+pbW = request.security(symB, "W", f_pos(close, winW), gaps=barmerge.gaps_on, lookahead=barmerge.lookahead_off)
+
+// ========== 根据口径切换实际使用的序列 ==========
+pa = isWeekly ? paW : paD
+pb = isWeekly ? pbW : pbD
 sp = na(pa) or na(pb) ? na : pa - pb
 
-// 固定图例名；动态名称见右下角表格
+// ========== 画线 ==========
 plot(pa, "A位置", color=color.new(#FF8A1F, 0), linewidth=2)
 plot(pb, "B位置", color=color.new(#9B6BFF, 0), linewidth=2)
 plot(sp, "Spread A-B", color=color.new(#2C6FBB, 0), linewidth=2)
@@ -43,15 +59,18 @@ plot(sp, "Spread柱", style=plot.style_columns,
 hline(THR,  "+25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
 hline(-THR, "-25 大背离", color=color.new(#F5A623, 0), linestyle=hline.style_dashed)
 
-// 右下角动态名称表：A位置+名称 / B位置+名称 / Spread 名称-名称
-var table info = table.new(position.bottom_right, 2, 3, border_width=1)
+// ========== 右下角动态信息表 ==========
+var table info = table.new(position.bottom_right, 2, 4, border_width=1)
 
 if barstate.islast
-    table.cell(info, 0, 0, "A位置 " + symA, text_color=color.new(#FF8A1F, 0))
-    table.cell(info, 1, 0, na(pa) ? "—" : str.tostring(pa, "#.1"))
+    table.cell(info, 0, 0, "口径")
+    table.cell(info, 1, 0, (autoFollow ? "自动" : "手动") + " / " + (isWeekly ? "52周" : "250日") + " / " + str.tostring(isWeekly ? winW : winD) + "根")
 
-    table.cell(info, 0, 1, "B位置 " + symB, text_color=color.new(#9B6BFF, 0))
-    table.cell(info, 1, 1, na(pb) ? "—" : str.tostring(pb, "#.1"))
+    table.cell(info, 0, 1, "A位置 " + symA, text_color=color.new(#FF8A1F, 0))
+    table.cell(info, 1, 1, na(pa) ? "—" : str.tostring(pa, "#.1"))
 
-    table.cell(info, 0, 2, "Spread " + symA + " − " + symB, text_color=color.new(#2C6FBB, 0))
-    table.cell(info, 1, 2, na(sp) ? "—" : str.tostring(sp, "#.1"))
+    table.cell(info, 0, 2, "B位置 " + symB, text_color=color.new(#9B6BFF, 0))
+    table.cell(info, 1, 2, na(pb) ? "—" : str.tostring(pb, "#.1"))
+
+    table.cell(info, 0, 3, "Spread " + symA + " − " + symB, text_color=color.new(#2C6FBB, 0))
+    table.cell(info, 1, 3, na(sp) ? "—" : str.tostring(sp, "#.1"))
