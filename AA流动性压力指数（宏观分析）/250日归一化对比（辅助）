@@ -9,7 +9,7 @@ symAInput = input.symbol("INDEX:S5TH", "序列 A（勾选上方后忽略）", gr
 symA = followChartA ? syminfo.tickerid : symAInput
 
 // 序列 B：预设 + 手动输入
-presetB = input.string("SP:SPX", "序列 B 预设", options=["手动输入", "INDEX:S5TH", "FRED:DFII10", "FRED:BAMLH0A3HYC", "SP:SPX", "TVC:GOLD", "TVC:DXY", "FX_IDC:USDCNY", "ICEEUR:BRN1!"], group="序列 B")
+presetB = input.string("SP:SPX", "序列 B 预设", options=["手动输入", "INDEX:S5TH", "SSE:H30269","TVC:US02Y","FRED:DFII10", "FRED:BAMLH0A3HYC", "SP:SPX", "TVC:GOLD", "TVC:DXY", "FX_IDC:USDCNY", "ICEEUR:BRN1!"], group="序列 B")
 manualB = input.symbol("SP:SPX", "序列 B 手动输入（选择手动输入时生效）", group="序列 B")
 symB = presetB == "手动输入" ? manualB : presetB
 
